@@ -9,6 +9,9 @@
           <li class="nav-item">
             <a class="nav-link" href="{{ route("history") }}"><i class="bi bi-clipboard2-data"></i> Historique</a>
           </li>
+          <li class="nav-item">
+            <a class="nav-link" href="{{ route('pointage.index') }}"><i class="bi bi-clock-history"></i> Pointage</a>
+          </li>
           @auth()
             <li class="nav-item dropdown">
               <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -20,7 +23,7 @@
               </ul>
             </li>
           @endauth
-          
+
           @auth
             <li class="nav-item">
               <a class="nav-link" href="{{ Route('note') }}"><i class="bi bi-journal-plus"></i> Note</a>
