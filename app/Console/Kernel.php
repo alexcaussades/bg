@@ -12,7 +12,12 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
-        // $schedule->command('inspire')->hourly();
+        // Rappel de fin de journée : du lundi au vendredi à 16 h, heure française.
+        $schedule->command('pointage:send-reminders')
+            ->weekdays()
+            ->at('16:00')
+            ->timezone('Europe/Paris')
+            ->withoutOverlapping();
     }
 
     /**

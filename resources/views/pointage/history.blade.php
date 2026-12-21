@@ -14,15 +14,16 @@
 <div class="pt-calendar">
 @foreach(['L','M','M','J','V','S','D'] as $d)<div class="pt-dayhead">{{ $d }}</div>@endforeach
 @foreach($calendar as $item)
-<div class="pt-day {{ !$item['inMonth'] ? 'out' : '' }} {{ $item['date']->isToday() ? 'today' : '' }}">
+<div class="pt-day {{ !$item['inMonth'] ? 'out' : '' }} {{ $item['date']->isToday() ? 'today' : '' }}" title="{{ $item['holiday'] ?? '' }}" style="{{ $item['holiday'] ? 'border:1px solid #806b32;color:#f5d98b' : '' }}">
 <span>{{ $item['date']->day }}</span>
-@if($item['pointage'] && $item['pointage']->started_at && $item['pointage']->ended_at)<span class="pt-dot"></span>@endif
+@if($item['holiday'])<span style="font-size:9px">Férié</span>@elseif($item['pointage'] && $item['pointage']->started_at && $item['pointage']->ended_at)<span class="pt-dot"></span>@endif
 </div>
 @endforeach
 </div>
 </div>
 <div class="pt-card">
 <div class="pt-small">Temps travaillé ce mois</div><div class="pt-stat">{{ $fmt($monthWorkedMinutes) }}</div>
+<div class="pt-small">Objectif hors jours fériés : {{ $fmt($monthTargetMinutes) }}</div>
 <div class="pt-small">Balance estimée : <strong class="{{ $monthBalanceMinutes >= 0 ? 'pt-green' : 'pt-red' }}">{{ $monthBalanceMinutes >= 0 ? '+' : '−' }}{{ $fmt($monthBalanceMinutes) }}</strong></div>
 </div>
 <div class="pt-card">
@@ -30,7 +31,7 @@
 @forelse($calendar as $item)
 @if($item['inMonth'] && $item['pointage'])
 <div class="pt-list-item pt-row">
-<div><strong>{{ $item['date']->locale('fr')->translatedFormat('D d') }}</strong><div class="pt-small">{{ $item['pointage']->started_at?->format('H:i') ?? '—' }} → {{ $item['pointage']->ended_at?->format('H:i') ?? 'En cours' }}</div></div>
+<div><strong>{{ $item['date']->locale('fr')->translatedFormat('D d') }}</strong><div class="pt-small">{{ $item['holiday'] ? $item['holiday'] : ($item['pointage']->started_at?->format('H:i') ?? '—') . ' → ' . ($item['pointage']->ended_at?->format('H:i') ?? 'En cours') }}</div></div>
 <strong>{{ $item['minutes'] ? $fmt($item['minutes']) : '—' }}</strong>
 </div>
 @endif

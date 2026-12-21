@@ -9,6 +9,7 @@
         "laravel/framework": "^12.0",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.10",
+        "minishlink/web-push": "9.0",
         "phpoffice/phpspreadsheet": "^5.8",
         "spatie/simple-excel": "^3.7"
     },

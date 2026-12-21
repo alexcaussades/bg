@@ -37,10 +37,6 @@
         $workedToday = max(0, $elapsedMinutes - $pauseMinutes);
     }
 
-    // Heures supplémentaires au-delà de 7 h travaillées par jour.
-    // Majoration de 25 % : 1 minute supplémentaire compte pour 1,25 minute.
-    $overtimeMinutes = max(0, $workedToday - 420);
-    $overtimeMajoratedMinutes = (int) round($overtimeMinutes * 1.25);
 
     $pauseChoices = [
         0 => 'Aucune pause',
@@ -49,6 +45,13 @@
         60 => '1 heure',
     ];
 @endphp
+
+@if ($holidayName)
+    <div class="pt-card" style="border-color:#806b32;background:#292416;color:#f5d98b;margin-bottom:12px">
+        <strong>Jour férié : {{ $holidayName }}</strong>
+        <div class="pt-small" style="margin-top:5px;color:#e3d6ad">Journée chômée préremplie à zéro dans le calendrier. Si tu travailles, enregistre tes horaires normalement.</div>
+    </div>
+@endif
 
 <div class="pt-date" style="display:flex;align-items:center;justify-content:space-between;gap:10px">
     <a href="{{ route('pointage.index', ['date' => $previousDate]) }}" aria-label="Jour précédent" style="color:inherit;text-decoration:none">‹</a>
@@ -99,15 +102,13 @@
             <div class="pt-row">
                 <span class="pt-icon">＋</span>
                 <div style="flex:1">
-                    <div>Heures supplémentaires</div>
-                    <strong>{{ $fmt($overtimeMinutes) }} réelles</strong>
+                    <div>Heures supplémentaires semaine</div>
+                    <strong>{{ $fmt($weekOvertimeMinutes) }} réelles</strong>
                 </div>
             </div>
-            <div class="pt-small" style="margin-top:12px">Avec majoration de 25 %</div>
-            <div class="pt-stat pt-green" style="font-size:1.35rem;margin-top:4px">
-                {{ $fmt($overtimeMajoratedMinutes) }}
-            </div>
-            <div class="pt-small">Exemple : 1 h réelle = 1 h 15 comptabilisée.</div>
+            <div class="pt-small" style="margin-top:12px">Repos équivalent estimé ({{ $overtimeRatePercent }} %)</div>
+            <div class="pt-stat pt-green" style="font-size:1.35rem;margin-top:4px">{{ $fmt($weekOvertimeRestMinutes) }}</div>
+            <div class="pt-small">Calcul hebdomadaire au-delà de 35 h réellement travaillées.</div>
         </section>
     </div>
 
@@ -135,14 +136,14 @@
 <section class="pt-card">
     <div class="pt-small">Balance hebdomadaire · objectif 35 h</div>
     <div class="pt-stat {{ $balanceMinutes >= 0 ? 'pt-green' : 'pt-red' }}">{{ $balanceMinutes >= 0 ? '+' : '−' }}{{ $fmt($balanceMinutes) }}</div>
-    <div class="pt-small">Total enregistré : {{ $fmt($workedMinutes) }} / 35h00</div>
+    <div class="pt-small">Total enregistré : {{ $fmt($workedMinutes) }} / {{ $fmt($weekTargetMinutes) }} prévus à cette date</div>
     <div style="height:7px;background:#383a3f;border-radius:10px;margin-top:12px;overflow:hidden">
-        <div style="height:100%;width:{{ min(100, max(0, ($workedMinutes / 2100) * 100)) }}%;background:#20a45b"></div>
+        <div style="height:100%;width:{{ $weekTargetMinutes > 0 ? min(100, max(0, ($workedMinutes / $weekTargetMinutes) * 100)) : 0 }}%;background:#20a45b"></div>
     </div>
 </section>
 
 <section class="pt-card">
-    <div class="pt-small">Balance mensuelle · objectif 7 h par jour ouvré</div>
+    <div class="pt-small">Balance mensuelle · jours ouvrés hors jours fériés</div>
     <div class="pt-stat {{ $monthBalanceMinutes >= 0 ? 'pt-green' : 'pt-red' }}">
         {{ $monthBalanceMinutes >= 0 ? '+' : '−' }}{{ $fmt($monthBalanceMinutes) }}
     </div>

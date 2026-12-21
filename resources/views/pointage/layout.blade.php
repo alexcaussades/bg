@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101113">
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
+<link rel="apple-touch-icon" href="{{ asset('images/pwa-192.png') }}">
 <title>@yield('title', 'Pointage - RegBio')</title>
 <style>
 :root{color-scheme:dark;--bg:#101113;--panel:#191a1d;--line:#303135;--muted:#a3a4aa;--green:#20a45b;--red:#e43b4d;--white:#f7f7f8}
@@ -31,7 +34,8 @@ a{color:inherit;text-decoration:none}button,input,textarea{font:inherit}.pt-shel
 </head>
 <body>
 <main class="pt-shell">
-<header class="pt-top"><a class="pt-back" href="{{ route('home') }}" aria-label="Retour">‹</a><div class="pt-brand">REGBIO</div><span style="width:25px"></span></header>
+<header class="pt-top"><a class="pt-back" href="{{ route('home') }}" aria-label="Retour">‹</a><div class="pt-brand">REGBIO</div><div style="display:flex;gap:7px;align-items:center"><button id="push-enable" type="button" class="pt-pill" style="padding:7px 9px;font-size:11px">Activer rappel</button><button id="pwa-install" type="button" class="pt-pill" style="display:none;padding:7px 10px;font-size:12px">Installer</button></div></header>
+<div id="push-status" class="pt-small" role="status" aria-live="polite" style="margin:-5px 0 12px;text-align:right"></div>
 @if(session('success'))<div class="pt-success">{{ session('success') }}</div>@endif
 @if($errors->any())<div class="pt-error">{{ $errors->first() }}</div>@endif
 @yield('content')
@@ -42,5 +46,111 @@ a{color:inherit;text-decoration:none}button,input,textarea{font:inherit}.pt-shel
 <a href="{{ route('pointage.summary') }}" class="@yield('nav_summary')"><span class="ico">▥</span><span>Résumé</span></a>
 <a href="{{ route('pointage.index') }}#reglages" class="@yield('nav_settings')"><span class="ico">⚙</span><span>Réglages</span></a>
 </nav>
+<script>
+let pointageServiceWorker = null;
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', async () => {
+    try { pointageServiceWorker = await navigator.serviceWorker.register('{{ asset('service-worker.js') }}'); }
+    catch (error) { console.error('Service worker RegBio:', error); }
+  });
+}
+
+const pushButton = document.getElementById('push-enable');
+const pushStatus = document.getElementById('push-status');
+const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+const pushKeyUrl = @json(route('pointage.push.key'));
+const pushSubscribeUrl = @json(route('pointage.push.subscribe'));
+const pushUnsubscribeUrl = @json(route('pointage.push.unsubscribe'));
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - base64String.length % 4) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  return Uint8Array.from([...raw].map(char => char.charCodeAt(0)));
+}
+
+async function refreshPushState() {
+  if (!pushButton) return;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    pushButton.disabled = true;
+    pushButton.textContent = 'Push indisponible';
+    pushStatus.textContent = 'Ce navigateur ne prend pas en charge les notifications push.';
+    return;
+  }
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    const subscription = await registration.pushManager.getSubscription();
+    pushButton.textContent = subscription ? 'Désactiver' : 'Activer rappel';
+    pushStatus.textContent = subscription ? 'Rappel activé sur cet appareil.' : 'Rappel à 16 h : non activé.';
+  } catch (error) {
+    pushStatus.textContent = 'Impossible de vérifier les notifications.';
+  }
+}
+
+if (pushButton) pushButton.addEventListener('click', async () => {
+  pushButton.disabled = true;
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    let subscription = await registration.pushManager.getSubscription();
+
+    if (subscription) {
+      await fetch(pushUnsubscribeUrl, {
+        method: 'DELETE',
+        headers: {'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json'},
+        body: JSON.stringify({endpoint: subscription.endpoint})
+      });
+      await subscription.unsubscribe();
+      pushStatus.textContent = 'Rappel désactivé sur cet appareil.';
+      pushButton.textContent = 'Activer rappel';
+      return;
+    }
+
+    if (Notification.permission === 'denied') {
+      pushStatus.textContent = 'Notifications bloquées : autorise-les dans les paramètres du navigateur.';
+      return;
+    }
+    const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+    if (permission !== 'granted') {
+      pushStatus.textContent = 'Autorisation des notifications refusée.';
+      return;
+    }
+
+    const keyResponse = await fetch(pushKeyUrl, {headers: {'Accept': 'application/json'}});
+    const keyData = await keyResponse.json();
+    if (!keyResponse.ok || !keyData.enabled || !keyData.publicKey) throw new Error('Clés VAPID non configurées sur le serveur.');
+
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(keyData.publicKey)
+    });
+    const response = await fetch(pushSubscribeUrl, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json'},
+      body: JSON.stringify(subscription.toJSON())
+    });
+    if (!response.ok) throw new Error('Impossible d’enregistrer cet appareil sur RegBio.');
+    pushStatus.textContent = 'Rappel activé : notification les jours ouvrés à 16 h.';
+    pushButton.textContent = 'Désactiver';
+  } catch (error) {
+    pushStatus.textContent = error.message || 'Erreur lors de l’activation des notifications.';
+  } finally {
+    pushButton.disabled = false;
+  }
+});
+refreshPushState();
+
+let deferredInstallPrompt = null;
+const installButton = document.getElementById('pwa-install');
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault(); deferredInstallPrompt = event;
+  if (installButton) installButton.style.display = 'inline-flex';
+});
+if (installButton) installButton.addEventListener('click', async () => {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null; installButton.style.display = 'none';
+});
+</script>
 </body>
 </html>

@@ -9,6 +9,7 @@ use App\Http\Controllers\ImportDataPageController;
 use App\Http\Controllers\NotePageController;
 use App\Http\Controllers\PuitsPageController;
 use App\Http\Controllers\PointageController;
+use App\Http\Controllers\PointagePushController;
 use App\Http\Controllers\ReglagePageController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\TestController;
@@ -41,19 +42,22 @@ Route::prefix('auth')->group(function () {
 
 Route::middleware('auth')->group(function () {
 
-    // ---------------------------------------------------------------------
-    // Pointage personnel
-    // ---------------------------------------------------------------------
+    // Pointage personnel (interface mobile autonome)
     Route::prefix('pointage')->name('pointage.')->group(function () {
         Route::get('/', [PointageController::class, 'index'])->name('index');
         Route::get('/historique', [PointageController::class, 'history'])->name('history');
         Route::get('/resume', [PointageController::class, 'summary'])->name('summary');
         Route::post('/enregistrer', [PointageController::class, 'saveDay'])->name('save');
         Route::post('/action', [PointageController::class, 'action'])->name('action');
+        Route::post('/pause', [PointageController::class, 'pause'])->name('pause');
         Route::post('/ajuster', [PointageController::class, 'adjust'])->name('adjust');
         Route::post('/note', [PointageController::class, 'note'])->name('note');
-        Route::post('/pause', [PointageController::class, 'pause'])->name('pause');
+        Route::get('/notifications/key', [PointagePushController::class, 'key'])->name('push.key');
+        Route::post('/notifications/subscription', [PointagePushController::class, 'subscribe'])->name('push.subscribe');
+        Route::delete('/notifications/subscription', [PointagePushController::class, 'unsubscribe'])->name('push.unsubscribe');
     });
+
+
 
     // ---------------------------------------------------------------------
     // Recherche
