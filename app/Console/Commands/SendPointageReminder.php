@@ -39,7 +39,7 @@ class SendPointageReminder extends Command
             ]);
 
             $payload = json_encode([
-                'title' => 'RegBio – Fin de journée',
+                'title' => 'RegBio – Fin de journée de travail',
                 'body' => 'Pense à enregistrer ton heure de départ.',
                 'url' => url('/pointage'),
                 'tag' => 'regbio-pointage-fin-journee',
