@@ -15,6 +15,7 @@ use App\Http\Controllers\SearchController;
 use App\Http\Controllers\TestController;
 use App\Http\Controllers\TtcrPageController;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Http;
 
 /*
 |--------------------------------------------------------------------------
@@ -149,3 +150,4 @@ Route::get('/copydata', [DatabaseBackupController::class, 'copy'])->name('databa
 // Routes de développement
 // -------------------------------------------------------------------------
 Route::get('/test', [TestController::class, 'test'])->name('test');
+
